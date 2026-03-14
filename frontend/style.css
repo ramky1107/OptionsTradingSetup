@@ -1,0 +1,652 @@
+/*
+  ================================================================
+    NSE Options Dashboard — CSS Design System
+  ================================================================
+  Design Philosophy:
+    - Dark mode: reduces eye strain during long trading sessions
+    - Minimal colour palette: blue (calls), red (puts), yellow (ATM)
+    - Monospace font for numbers: aligns digits correctly in tables
+    - Clean grid layouts for fast scanning of data
+  ================================================================
+*/
+
+/* ── 1. CSS Custom Properties (Design Tokens) ─────────────────── */
+:root {
+  /* Background layers */
+  --bg-base:      #0d1117;   /* Page background (deepest dark) */
+  --bg-card:      #161b22;   /* Panel / card background */
+  --bg-row:       #0d1117;   /* Table row base */
+  --bg-row-alt:   #12171e;   /* Alternating table row (striped) */
+  --bg-atm:       #1a1600;   /* ATM strike row highlight */
+  --bg-input:     #1c2128;   /* Form input background */
+
+  /* Border colours */
+  --border:       #30363d;   /* Subtle borders */
+  --border-glow:  #58a6ff44; /* Focus glow (blue) */
+
+  /* Text colours */
+  --text-primary:   #e6edf3;  /* Main text */
+  --text-secondary: #8b949e;  /* Labels, hints */
+  --text-muted:     #484f58;  /* Very dim / disabled */
+
+  /* Accent colours */
+  --blue:         #58a6ff;   /* Call (CE) brand colour */
+  --blue-dim:     #1a2b42;   /* Call column background tint */
+  --red:          #f85149;   /* Put (PE) brand colour */
+  --red-dim:      #2d1a1a;   /* Put column background tint */
+  --green:        #3fb950;   /* Positive / profit */
+  --yellow:       #d29922;   /* ATM / warning */
+  --yellow-bright:#e3b341;   /* ATM row text */
+
+  /* Typography */
+  --font-body:  'Inter', sans-serif;
+  --font-mono:  'JetBrains Mono', 'Courier New', monospace;
+
+  /* Spacing */
+  --radius:  8px;
+  --radius-lg: 12px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.5);
+}
+
+/* ── 2. Reset & Base ──────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 14px;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* Scrollbar styling — keeps dark theme consistent in Chrome */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+
+/* ── 3. Top Navigation Bar ────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow-md);
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Logo */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.logo-icon { font-size: 1.5rem; }
+.logo-text {
+  font-size: 1.1rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  letter-spacing: -0.3px;
+}
+.logo-text strong {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+/* Market status badge */
+.market-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+}
+.market-tag.open  { color: var(--green); border-color: var(--green); }
+.market-tag.closed { color: var(--red);  border-color: var(--red); }
+
+/* Control group (label + input) */
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.control-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Shared input / select styles */
+.select-input,
+.num-input {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  padding: 6px 10px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.select-input:hover,
+.num-input:hover { border-color: #484f58; }
+.select-input:focus,
+.num-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--border-glow); }
+
+.num-input { width: 72px; font-family: var(--font-mono); }
+
+/* Refresh button */
+.btn-refresh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  background: transparent;
+  border: 1px solid var(--blue);
+  border-radius: var(--radius);
+  color: var(--blue);
+  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-refresh:hover { background: var(--blue); color: #fff; }
+.btn-refresh:active { transform: scale(0.97); }
+
+/* Spinning animation for the refresh icon when loading */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinning { display: inline-block; animation: spin 0.8s linear infinite; }
+
+
+/* ── 4. Stats Bar (Hero Metrics) ──────────────────────────────── */
+.stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.stat-card {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 20px;
+  background: var(--bg-card);
+}
+.stat-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.stat-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+.stat-value.highlight { color: var(--yellow-bright); font-size: 1.3rem; }
+
+
+/* ── 5. Panels (collapsible sections) ────────────────────────── */
+.panel {
+  margin: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.panel-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.panel-subtitle {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+/* Collapse / expand toggle button */
+.panel-toggle {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.panel-toggle:hover { border-color: var(--blue); color: var(--blue); }
+
+.panel-body { padding: 20px; }
+
+
+/* ── 6. Info Box ──────────────────────────────────────────────── */
+.info-box {
+  background: #111b2e;
+  border-left: 3px solid var(--blue);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 12px 16px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+
+/* ── 7. Black-Scholes Calculator Layout ───────────────────────── */
+.bs-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.input-group label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.input-hint {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.num-input-lg,
+.select-input-lg {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  padding: 8px 12px;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.2s;
+}
+.num-input-lg:focus,
+.select-input-lg:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--border-glow); }
+
+.select-input-lg { font-family: var(--font-body); cursor: pointer; }
+
+/* Primary action button */
+.btn-primary {
+  padding: 10px 24px;
+  background: var(--blue);
+  border: none;
+  border-radius: var(--radius);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 20px;
+}
+.btn-primary:hover { background: #79baff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(88, 166, 255, 0.3); }
+.btn-primary:active { transform: translateY(0); }
+
+/* B-S results grid */
+.bs-results { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.result-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.highlight-card {
+  border-color: var(--blue);
+  background: var(--blue-dim);
+}
+.result-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.result-val {
+  font-size: 1.8rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+.result-note {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+/* Greeks grid */
+.greeks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+}
+.greek-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.2s;
+}
+.greek-box:hover { border-color: #484f58; }
+.greek-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.5px;
+}
+.greek-val {
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+.greek-desc {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+
+/* ── 8. Legend Panel ──────────────────────────────────────────── */
+.legend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+.legend-item {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.legend-item strong { color: var(--text-primary); }
+
+
+/* ── 9. Option Chain Table ────────────────────────────────────── */
+.chain-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Scrollable table wrapper — allows horizontal scroll on small screens */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.option-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* ─── Table Headers ──────────────────────────────── */
+.option-table thead th {
+  padding: 8px 6px;
+  text-align: right;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  cursor: default;
+}
+
+/* Call-side column headers */
+.option-table thead th.ce-col {
+  background: #0d1e30;
+  color: var(--blue);
+  border-bottom: 2px solid var(--blue);
+}
+/* Strike / expiry centre headers */
+.option-table thead th.strike-col,
+.option-table thead th.expiry-col,
+.option-table thead th.days-col {
+  background: #1a1a2e;
+  color: var(--yellow-bright);
+  border-bottom: 2px solid var(--yellow);
+  text-align: center;
+}
+/* Put-side column headers */
+.option-table thead th.pe-col {
+  background: #2d0d0d;
+  color: var(--red);
+  border-bottom: 2px solid var(--red);
+  text-align: left;
+}
+
+/* Sub-header: group labels (CE / Strike / PE) */
+.subheader th {
+  font-family: var(--font-body) !important;
+  font-size: 0.68rem !important;
+  letter-spacing: 1px;
+  padding: 6px 10px !important;
+}
+.ce-group  { background: #0b1a2a !important; color: var(--blue) !important; text-align: center !important; border-right: 2px solid var(--blue) !important; }
+.pe-group  { background: #1e0a0a !important; color: var(--red) !important;  text-align: center !important; border-left:  2px solid var(--red) !important; }
+.strike-group { background: #12122a !important; color: var(--yellow-bright) !important; text-align: center !important; }
+
+/* ─── Table Rows ─────────────────────────────────── */
+.option-table tbody tr {
+  border-bottom: 1px solid #1c2128;
+  transition: background 0.1s;
+}
+.option-table tbody tr:nth-child(odd)  { background: var(--bg-row); }
+.option-table tbody tr:nth-child(even) { background: var(--bg-row-alt); }
+.option-table tbody tr:hover           { background: #1c2836 !important; }
+
+/* ATM row highlight — the most important strike */
+.option-table tbody tr.atm-row {
+  background: var(--bg-atm) !important;
+  border-top:    1px solid var(--yellow) !important;
+  border-bottom: 1px solid var(--yellow) !important;
+}
+.option-table tbody tr.atm-row td { color: var(--yellow-bright); }
+
+/* ─── Table Cells ────────────────────────────────── */
+.option-table tbody td {
+  padding: 7px 6px;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+/* Call side cells: right-aligned, faint blue tint */
+td.ce-cell  { background: rgba(13, 30, 48, 0.4); }
+/* Put side cells: left-aligned, faint red tint */
+td.pe-cell  { background: rgba(45, 13, 13, 0.4); text-align: left; }
+/* Centre strike cells */
+td.strike-cell {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--yellow-bright);
+  background: rgba(26, 22, 0, 0.6);
+  border-left:  1px solid #2a2600;
+  border-right: 1px solid #2a2600;
+}
+td.expiry-cell,
+td.days-cell {
+  text-align: center;
+  color: var(--text-secondary);
+  background: rgba(26, 22, 0, 0.3);
+}
+
+/* Divider between CE and strike, and strike and PE */
+td.ce-ltp-cell { border-right: 2px solid #1a2b42; }
+td.pe-ltp-cell { border-left: 2px solid #2d1a1a; }
+
+/* Colour coding for numeric values */
+.green  { color: var(--green); }
+.red    { color: var(--red); }
+.yellow { color: var(--yellow-bright); }
+.dim    { color: var(--text-muted); }
+
+/* Edge value: positive = green (cheap), negative = red (expensive) */
+.edge-positive { color: var(--green); }
+.edge-negative { color: var(--red); }
+
+/* OI change: positive = green (fresh buying), negative = red (closing) */
+.oi-up   { color: var(--green); }
+.oi-down { color: var(--red); }
+
+
+/* ── 10. Loading and Error States ────────────────────────────── */
+.loading-state,
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  gap: 12px;
+  color: var(--text-secondary);
+}
+
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--border);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.error-icon { font-size: 2rem; }
+.error-hint { font-size: 0.78rem; color: var(--text-muted); }
+
+
+/* ── 11. Notes / Guide Section ───────────────────────────────── */
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.note-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.note-card h3 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+.note-card p {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.highlight-text { color: var(--yellow-bright); font-weight: 600; }
+
+
+/* ── 12. Footer ──────────────────────────────────────────────── */
+.footer {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  line-height: 1.8;
+}
+.footer strong { color: var(--red); }
+
+
+/* ── 13. Colour utility classes ──────────────────────────────── */
+.text-blue   { color: var(--blue); }
+.text-red    { color: var(--red); }
+.text-green  { color: var(--green); }
+.text-yellow { color: var(--yellow-bright); }
+
+
+/* ── 14. Responsive Adjustments ─────────────────────────────── */
+@media (max-width: 768px) {
+  .topbar { flex-direction: column; align-items: flex-start; }
+  .stats-bar { flex-direction: column; }
+  .stat-card { min-width: 100%; }
+  .panel { margin: 8px; }
+  html { font-size: 12px; }
+}

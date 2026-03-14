@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<!--
+  ================================================================
+    NSE Options Trading Dashboard  — Frontend
+  ================================================================
+  Description : A clean, real-time options chain viewer for
+                Indian markets (NSE). Shows option parameters,
+                Black-Scholes theoretical price, Greeks, and
+                the probability of a trade finishing ITM.
+
+  Architecture:
+    - index.html : Structure + layout
+    - style.css  : Clean, modern dark-mode design system
+    - app.js     : Data fetching, rendering, and live refresh
+
+  Data Flow:
+    Every 60 seconds → Flask backend (localhost:5000)
+      → NSE option chain → B-S pricing → Frontend renders table
+  ================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- SEO & Description -->
+  <title>NSE Options Dashboard | Live Option Chain &amp; Black-Scholes</title>
+  <meta name="description"
+    content="Live NSE India options chain dashboard with Black-Scholes pricing,
+             Greeks (Delta, Gamma, Theta, Vega), ITM probability, and real-time data." />
+
+  <!-- Google Font: Inter — clean, professional, readable -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Our CSS design system -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════
+       TOP NAVIGATION BAR
+       Contains: Logo, Symbol selector, Market status, Refresh
+  ═══════════════════════════════════════════════════════════ -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo">
+        <!-- Simple 3-bar "chart" icon made with CSS -->
+        <span class="logo-icon">📊</span>
+        <span class="logo-text">Options<strong>Desk</strong></span>
+      </div>
+      <span class="market-tag" id="market-status-badge">● Loading...</span>
+    </div>
+
+    <div class="topbar-right">
+      <!-- Symbol selection -->
+      <div class="control-group">
+        <label class="control-label" for="symbol-select">Symbol</label>
+        <select id="symbol-select" class="select-input">
+          <option value="NIFTY">NIFTY 50</option>
+          <option value="BANKNIFTY">BANK NIFTY</option>
+          <option value="FINNIFTY">FIN NIFTY</option>
+          <option value="MIDCPNIFTY">MID CAP NIFTY</option>
+        </select>
+      </div>
+
+      <!-- Expiry date selection (populated dynamically) -->
+      <div class="control-group">
+        <label class="control-label" for="expiry-select">Expiry</label>
+        <select id="expiry-select" class="select-input">
+          <option value="">All Expiries</option>
+        </select>
+      </div>
+
+      <!-- Risk-free rate input for B-S model -->
+      <div class="control-group">
+        <label class="control-label" for="rfr-input">RFR %</label>
+        <input id="rfr-input" type="number" class="num-input"
+               value="6.5" min="0" max="20" step="0.1"
+               title="Risk-Free Rate (RBI Repo Rate)" />
+      </div>
+
+      <!-- Manual refresh button -->
+      <button id="refresh-btn" class="btn-refresh" onclick="fetchData()">
+        <span id="refresh-icon">⟳</span> Refresh
+      </button>
+    </div>
+  </header>
+
+
+  <!-- ═══════════════════════════════════════════════════════
+       HERO STATS BAR
+       Shows: Spot price, timestamp, data-age, auto-refresh timer
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="stats-bar">
+    <div class="stat-card">
+      <span class="stat-label">Spot Price</span>
+      <span class="stat-value highlight" id="spot-price">—</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">ATM Strike</span>
+      <span class="stat-value" id="atm-strike">—</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Risk-Free Rate</span>
+      <span class="stat-value" id="rfr-display">6.50%</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Last Updated</span>
+      <span class="stat-value" id="last-updated">—</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Next Refresh</span>
+      <span class="stat-value" id="countdown-timer">60s</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Data Status</span>
+      <span class="stat-value" id="data-status">Loading...</span>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════════════
+       BLACK-SCHOLES CALCULATOR PANEL
+       A standalone B-S calculator the user can play with.
+       Helps understand what each parameter does to the price.
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="panel bs-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">⚙️ Black-Scholes Calculator
+        <span class="panel-subtitle">— Estimate option fair value from first principles</span>
+      </h2>
+      <button class="panel-toggle" onclick="togglePanel('bs-body')">▼</button>
+    </div>
+
+    <div class="panel-body" id="bs-body">
+      <!-- Theory explainer -->
+      <div class="info-box">
+        <strong>How it works:</strong>
+        The Black-Scholes model prices European options assuming the underlying follows
+        a log-normal random walk. Key inputs are: current price (S), strike (K),
+        time to expiry (T), risk-free rate (r), and implied volatility (σ).
+        The model outputs a "fair" theoretical price and the Greeks — sensitivity measures.
+      </div>
+
+      <!-- Input grid for the calculator -->
+      <div class="bs-inputs">
+        <div class="input-group">
+          <label for="bs-S">Spot Price (S)</label>
+          <input id="bs-S" type="number" class="num-input-lg" value="22500"
+                 placeholder="e.g. 22500" />
+          <span class="input-hint">Current index level</span>
+        </div>
+        <div class="input-group">
+          <label for="bs-K">Strike Price (K)</label>
+          <input id="bs-K" type="number" class="num-input-lg" value="22500"
+                 placeholder="e.g. 22500" />
+          <span class="input-hint">Option contract strike</span>
+        </div>
+        <div class="input-group">
+          <label for="bs-T">Days to Expiry (T)</label>
+          <input id="bs-T" type="number" class="num-input-lg" value="30"
+                 min="1" max="365" />
+          <span class="input-hint">Calendar days remaining</span>
+        </div>
+        <div class="input-group">
+          <label for="bs-r">Risk-Free Rate %</label>
+          <input id="bs-r" type="number" class="num-input-lg" value="6.5"
+                 min="0" max="20" step="0.1" />
+          <span class="input-hint">RBI Repo rate (~6.5%)</span>
+        </div>
+        <div class="input-group">
+          <label for="bs-sigma">Implied Volatility %</label>
+          <input id="bs-sigma" type="number" class="num-input-lg" value="15"
+                 min="1" max="200" step="0.1" />
+          <span class="input-hint">Expected annual vol (IV)</span>
+        </div>
+        <div class="input-group">
+          <label for="bs-type">Option Type</label>
+          <select id="bs-type" class="select-input-lg">
+            <option value="call">CALL (CE)</option>
+            <option value="put">PUT (PE)</option>
+          </select>
+          <span class="input-hint">Buy right to buy/sell</span>
+        </div>
+      </div>
+
+      <button id="bs-calc-btn" class="btn-primary" onclick="runBSCalculator()">
+        Calculate Fair Price &amp; Greeks
+      </button>
+
+      <!-- Results area — hidden until calculation is run -->
+      <div class="bs-results" id="bs-results" style="display:none;">
+        <div class="result-grid">
+          <div class="result-card highlight-card">
+            <span class="result-label">B-S Fair Price</span>
+            <span class="result-val" id="res-price">—</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">Prob ITM (at expiry)</span>
+            <span class="result-val green" id="res-prob-itm">—</span>
+            <span class="result-note">Probability the option finishes in-the-money</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">Prob ATM</span>
+            <span class="result-val yellow" id="res-prob-atm">—</span>
+            <span class="result-note">Probability of finishing near the strike (±0.5%)</span>
+          </div>
+        </div>
+
+        <!-- Greeks display -->
+        <div class="greeks-grid">
+          <div class="greek-box">
+            <span class="greek-name">Δ Delta</span>
+            <span class="greek-val" id="res-delta">—</span>
+            <span class="greek-desc">Price sensitivity per ₹1 move in underlying</span>
+          </div>
+          <div class="greek-box">
+            <span class="greek-name">Γ Gamma</span>
+            <span class="greek-val" id="res-gamma">—</span>
+            <span class="greek-desc">Rate of change of Delta per ₹1 move</span>
+          </div>
+          <div class="greek-box">
+            <span class="greek-name">Θ Theta</span>
+            <span class="greek-val red" id="res-theta">—</span>
+            <span class="greek-desc">Value lost per calendar day (time decay)</span>
+          </div>
+          <div class="greek-box">
+            <span class="greek-name">ν Vega</span>
+            <span class="greek-val" id="res-vega">—</span>
+            <span class="greek-desc">Value change per 1% change in volatility</span>
+          </div>
+          <div class="greek-box">
+            <span class="greek-name">ρ Rho</span>
+            <span class="greek-val" id="res-rho">—</span>
+            <span class="greek-desc">Value change per 1% change in interest rate</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════════════
+       LEGEND & GLOSSARY
+       Quick reference for all column headers in the table.
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="panel legend-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">📖 Column Guide
+        <span class="panel-subtitle">— What each column means</span>
+      </h2>
+      <button class="panel-toggle" onclick="togglePanel('legend-body')">▼</button>
+    </div>
+    <div class="panel-body" id="legend-body" style="display:none;">
+      <div class="legend-grid">
+        <div class="legend-item"><strong>LTP</strong> — Last Traded Price of the option</div>
+        <div class="legend-item"><strong>IV%</strong> — Implied Volatility (market's expected future volatility)</div>
+        <div class="legend-item"><strong>OI</strong> — Open Interest (number of outstanding contracts)</div>
+        <div class="legend-item"><strong>OI Chg</strong> — Change in OI since previous close</div>
+        <div class="legend-item"><strong>Vol</strong> — Total contracts traded today</div>
+        <div class="legend-item"><strong>B-S Price</strong> — Black-Scholes theoretical fair price</div>
+        <div class="legend-item"><strong>Edge</strong> — LTP minus B-S Price. Positive = cheap, Negative = expensive vs model</div>
+        <div class="legend-item"><strong>Δ Delta</strong> — How much the option price moves per ₹1 change in spot</div>
+        <div class="legend-item"><strong>Γ Gamma</strong> — Rate of change of Delta (risk near expiry)</div>
+        <div class="legend-item"><strong>Θ Theta</strong> — Daily time decay in ₹ (premium lost per day)</div>
+        <div class="legend-item"><strong>ν Vega</strong> — Sensitivity to 1% change in implied volatility</div>
+        <div class="legend-item"><strong>ITM%</strong> — Probability (%) the option finishes In-The-Money at expiry</div>
+        <div class="legend-item"><strong>ATM%</strong> — Probability (%) of finishing near the strike (±0.5% band)</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════════════
+       MAIN OPTION CHAIN TABLE
+       Displays real-time NSE option chain data in a structured
+       format. ATM row is highlighted in the centre.
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="panel chain-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">📋 Live Option Chain
+        <span class="panel-subtitle" id="chain-subtitle">— Loading...</span>
+      </h2>
+      <!-- Strike range filter for a cleaner view -->
+      <div class="chain-controls">
+        <label class="control-label" for="strikes-count">Show ± strikes</label>
+        <select id="strikes-count" class="select-input" onchange="renderTable()">
+          <option value="5">±5</option>
+          <option value="10" selected>±10</option>
+          <option value="15">±15</option>
+          <option value="999">All</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Loading spinner -->
+    <div id="table-loading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Fetching live NSE data...</p>
+    </div>
+
+    <!-- Error state -->
+    <div id="table-error" class="error-state" style="display:none;">
+      <span class="error-icon">⚠️</span>
+      <p id="error-message">Could not fetch data.</p>
+      <p class="error-hint">Make sure the Python backend is running on port 5000.</p>
+    </div>
+
+    <!-- Scrollable table container -->
+    <div class="table-wrap" id="table-wrap" style="display:none;">
+      <table class="option-table" id="option-table">
+        <thead>
+          <tr>
+            <!-- CALL (CE) columns — left side, blue -->
+            <th class="ce-col" title="Call ITM probability at expiry">ITM%</th>
+            <th class="ce-col" title="Call ATM probability">ATM%</th>
+            <th class="ce-col" title="Call Vega">ν Vega</th>
+            <th class="ce-col" title="Call Theta - daily decay">Θ Theta</th>
+            <th class="ce-col" title="Call Gamma">Γ Gamma</th>
+            <th class="ce-col" title="Call Delta">Δ Delta</th>
+            <th class="ce-col" title="Call B-S theoretical price">B-S Price</th>
+            <th class="ce-col" title="Price edge vs B-S model">Edge</th>
+            <th class="ce-col" title="Call open interest change">OI Chg</th>
+            <th class="ce-col" title="Call open interest">OI</th>
+            <th class="ce-col" title="Call implied volatility%">IV%</th>
+            <th class="ce-col" title="Call last traded price">LTP</th>
+
+            <!-- Centre: Strike and Expiry info -->
+            <th class="strike-col">STRIKE</th>
+            <th class="expiry-col">EXPIRY</th>
+            <th class="days-col">DAYS</th>
+
+            <!-- PUT (PE) columns — right side, red -->
+            <th class="pe-col" title="Put last traded price">LTP</th>
+            <th class="pe-col" title="Put implied volatility%">IV%</th>
+            <th class="pe-col" title="Put open interest">OI</th>
+            <th class="pe-col" title="Put open interest change">OI Chg</th>
+            <th class="pe-col" title="Price edge vs B-S model">Edge</th>
+            <th class="pe-col" title="Put B-S theoretical price">B-S Price</th>
+            <th class="pe-col" title="Put Delta">Δ Delta</th>
+            <th class="pe-col" title="Put Gamma">Γ Gamma</th>
+            <th class="pe-col" title="Put Theta - daily decay">Θ Theta</th>
+            <th class="pe-col" title="Put Vega">ν Vega</th>
+            <th class="pe-col" title="Put ATM probability">ATM%</th>
+            <th class="pe-col" title="Put ITM probability at expiry">ITM%</th>
+          </tr>
+          <!-- Sub-header: group labels -->
+          <tr class="subheader">
+            <th class="ce-group" colspan="12">CALL OPTIONS (CE) — Long if you expect market to go UP ↑</th>
+            <th class="strike-group" colspan="3">STRIKE</th>
+            <th class="pe-group" colspan="12">PUT OPTIONS (PE) — Long if you expect market to go DOWN ↓</th>
+          </tr>
+        </thead>
+        <tbody id="option-tbody">
+          <!-- Rows injected here by app.js renderTable() -->
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════════════
+       EXPLANATORY NOTES
+       How to read the dashboard — beginner-friendly guide
+  ═══════════════════════════════════════════════════════════ -->
+  <section class="panel notes-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">💡 How to Use This Dashboard</h2>
+      <button class="panel-toggle" onclick="togglePanel('notes-body')">▼</button>
+    </div>
+    <div class="panel-body" id="notes-body" style="display:none;">
+      <div class="notes-grid">
+        <div class="note-card">
+          <h3>🎯 Finding ATM Options</h3>
+          <p>The <span class="highlight-text">yellow highlighted row</span> is the
+          At-The-Money (ATM) strike, where the market price equals (or is nearest to)
+          the strike price. ATM options have the highest time value and gamma.</p>
+        </div>
+        <div class="note-card">
+          <h3>📊 Reading ITM Probability</h3>
+          <p>The <strong>ITM%</strong> column shows the probability (from the B-S model)
+          that an option finishes in-the-money at expiry. A call with ITM% = 60
+          has a 60% chance of expiring in the money. This equals N(d2) in the formula.</p>
+        </div>
+        <div class="note-card">
+          <h3>💰 Understanding Price Edge</h3>
+          <p>The <strong>Edge</strong> column = Market LTP − B-S theoretical price.
+          A <span class="green">positive edge</span> means the option is trading
+          <em>cheaper</em> than the model suggests (potential buy opportunity).
+          A <span class="red">negative edge</span> means it's trading <em>expensive</em>.</p>
+        </div>
+        <div class="note-card">
+          <h3>⏱️ Understanding Theta</h3>
+          <p><strong>Theta</strong> is your enemy if you're buying options — it shows
+          how many rupees the option loses per day purely due to time passing.
+          It's your friend if you're selling options (collecting premium).</p>
+        </div>
+        <div class="note-card">
+          <h3>📈 Implied Volatility (IV)</h3>
+          <p><strong>IV%</strong> is the market's consensus forecast of future volatility,
+          back-calculated from the option price. High IV = expensive options.
+          The B-S calculator lets you enter a custom IV to see its impact on price.</p>
+        </div>
+        <div class="note-card">
+          <h3>⚠️ Model Limitations</h3>
+          <p>Black-Scholes assumes constant volatility and log-normal returns.
+          Real markets have <em>volatility smiles</em> — IV varies by strike.
+          This model is a guide, not a guarantee. Always manage your risk.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p>Data sourced from NSE India public API. Refreshes every 60 seconds during market hours.</p>
+    <p>This is for <strong>educational purposes only</strong>. Not financial advice. Trade at your own risk.</p>
+  </footer>
+
+  <!-- Load JavaScript logic last (after DOM is ready) -->
+  <script src="app.js"></script>
+
+</body>
+</html>
